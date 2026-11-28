@@ -19,6 +19,16 @@ android {
         }
     }
 
+    // Fixed signing key so new versions install over old ones without uninstalling
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("tarjeman-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
