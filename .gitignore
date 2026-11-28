@@ -3,4 +3,7 @@ build/
 local.properties
 .idea/
 *.iml
-app/src/main/assets/model-en-us/
+app/src/main/assets/asr/
+app/src/main/assets/lid/
+app/src/main/assets/punct/
+app/libs/

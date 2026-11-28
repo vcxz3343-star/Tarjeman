@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="audio_source_names">
+        <item>صوت الجهاز مباشرة (الأفضل)</item>
+        <item>الميكروفون (للتطبيقات التي تمنع التقاط صوتها)</item>
+    </string-array>
+    <string-array name="audio_source_values">
+        <item>playback</item>
+        <item>mic</item>
+    </string-array>
+
+    <string-array name="speed_names">
+        <item>سريع جداً (أقل تأخير)</item>
+        <item>متوازن (موصى به)</item>
+        <item>دقة عالية (أبطأ قليلاً)</item>
+    </string-array>
+    <string-array name="speed_values">
+        <item>fast</item>
+        <item>balanced</item>
+        <item>accurate</item>
+    </string-array>
+
+    <string-array name="lines_names">
+        <item>سطر واحد (الجملة الحالية فقط)</item>
+        <item>سطران (الجملة السابقة باهتة + الحالية)</item>
+    </string-array>
+    <string-array name="lines_values">
+        <item>1</item>
+        <item>2</item>
+    </string-array>
+
+    <string-array name="color_names">
+        <item>أبيض</item>
+        <item>أصفر</item>
+        <item>سماوي</item>
+        <item>أخضر</item>
+        <item>برتقالي</item>
+        <item>وردي</item>
+        <item>ذهبي</item>
+    </string-array>
+    <string-array name="color_values">
+        <item>#FFFFFF</item>
+        <item>#FFEB3B</item>
+        <item>#4DD0E1</item>
+        <item>#69F0AE</item>
+        <item>#FFB74D</item>
+        <item>#F48FB1</item>
+        <item>#FFD54F</item>
+    </string-array>
+
+    <string-array name="outline_names">
+        <item>أسود</item>
+        <item>رمادي داكن</item>
+        <item>أزرق داكن</item>
+        <item>بدون حدود</item>
+    </string-array>
+    <string-array name="outline_values">
+        <item>#000000</item>
+        <item>#333333</item>
+        <item>#0D1B4C</item>
+        <item>none</item>
+    </string-array>
+
+    <string-array name="background_names">
+        <item>بدون خلفية (مثل ترجمة الأفلام)</item>
+        <item>خلفية شفافة خفيفة</item>
+        <item>خلفية داكنة</item>
+    </string-array>
+    <string-array name="background_values">
+        <item>none</item>
+        <item>shadow</item>
+        <item>solid</item>
+    </string-array>
+
+    <string-array name="ocr_style_names">
+        <item>بنفس لون خلفية النص الأصلي</item>
+        <item>داكن</item>
+        <item>فاتح</item>
+    </string-array>
+    <string-array name="ocr_style_values">
+        <item>match</item>
+        <item>dark</item>
+        <item>light</item>
+    </string-array>
+</resources>

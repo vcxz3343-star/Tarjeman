@@ -8,18 +8,30 @@ import android.util.AttributeSet
 import android.widget.TextView
 
 /**
- * Movie-style subtitle text: white letters with a black outline and soft shadow,
- * no background box, so it reads on any video without covering it.
+ * Movie-style subtitle text: coloured letters with an outline and soft shadow.
+ * Fill and outline colours are configurable from the settings.
  */
 class CaptionTextView @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null
 ) : TextView(context, attrs) {
 
+    var fillColor: Int = Color.WHITE
+        set(v) { field = v; super.setTextColor(v); invalidate() }
+
+    /** null = no outline */
+    var outlineColor: Int? = Color.BLACK
+        set(v) {
+            field = v
+            if (v == null) setShadowLayer(0f, 0f, 0f, 0)
+            else setShadowLayer(6f, 0f, 2f, Color.argb(150, 0, 0, 0))
+            invalidate()
+        }
+
     private var drawingOutline = false
 
     init {
-        setTextColor(Color.WHITE)
-        setShadowLayer(6f, 0f, 2f, Color.argb(160, 0, 0, 0))
+        super.setTextColor(fillColor)
+        setShadowLayer(6f, 0f, 2f, Color.argb(150, 0, 0, 0))
         paint.isAntiAlias = true
     }
 
@@ -28,18 +40,21 @@ class CaptionTextView @JvmOverloads constructor(
     }
 
     override fun onDraw(canvas: Canvas) {
+        val outline = outlineColor
+        if (outline == null) {
+            super.onDraw(canvas)
+            return
+        }
         drawingOutline = true
         val p = paint
-        // 1) black outline
         p.style = Paint.Style.STROKE
         p.strokeJoin = Paint.Join.ROUND
         p.strokeWidth = textSize * 0.14f
-        setTextColor(Color.BLACK)
+        super.setTextColor(outline)
         super.onDraw(canvas)
-        // 2) white fill on top
         p.style = Paint.Style.FILL
         p.strokeWidth = 0f
-        setTextColor(Color.WHITE)
+        super.setTextColor(fillColor)
         super.onDraw(canvas)
         drawingOutline = false
     }

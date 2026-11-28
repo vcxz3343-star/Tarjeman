@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Tarjeman" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">#1E5EFF</item>
+        <item name="colorSecondary">#1E5EFF</item>
+        <item name="android:statusBarColor">#F5F7FB</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="Theme.Tarjeman.Settings" parent="Theme.Material3.Light">
+        <item name="colorPrimary">#1E5EFF</item>
+        <item name="colorSecondary">#1E5EFF</item>
+        <item name="android:statusBarColor">#F5F7FB</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="Theme.Tarjeman.Invisible" parent="android:Theme.Translucent.NoTitleBar">
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowNoDisplay">false</item>
+    </style>
+</resources>

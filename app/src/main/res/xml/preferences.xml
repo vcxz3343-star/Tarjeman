@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <PreferenceCategory app:title="الترجمة الصوتية" app:iconSpaceReserved="false">
+        <ListPreference
+            app:key="audio_source"
+            app:title="مصدر الصوت"
+            app:entries="@array/audio_source_names"
+            app:entryValues="@array/audio_source_values"
+            app:defaultValue="playback"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+        <ListPreference
+            app:key="speed_mode"
+            app:title="السرعة والدقة"
+            app:entries="@array/speed_names"
+            app:entryValues="@array/speed_values"
+            app:defaultValue="balanced"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            app:key="english_only"
+            app:title="ترجمة الكلام الإنجليزي فقط"
+            app:summary="يتجاهل الكلام العربي وأي لغة أخرى"
+            app:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            app:key="voice_boost"
+            app:title="تقوية الصوت الضعيف"
+            app:summary="يساعد في فيديوهات الألعاب والموسيقى العالية"
+            app:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            app:key="show_original"
+            app:title="إظهار النص الإنجليزي تحت الترجمة"
+            app:defaultValue="false"
+            app:iconSpaceReserved="false" />
+        <ListPreference
+            app:key="lines"
+            app:title="عدد الأسطر"
+            app:entries="@array/lines_names"
+            app:entryValues="@array/lines_values"
+            app:defaultValue="2"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+        <SeekBarPreference
+            app:key="hide_delay"
+            app:title="مدة بقاء الترجمة بعد السكوت (ثوانٍ)"
+            app:min="1"
+            android:max="8"
+            app:defaultValue="3"
+            app:showSeekBarValue="true"
+            app:iconSpaceReserved="false"
+            />
+    </PreferenceCategory>
+
+    <PreferenceCategory app:title="شكل الترجمة" app:iconSpaceReserved="false">
+        <ListPreference
+            app:key="text_color"
+            app:title="لون الترجمة"
+            app:entries="@array/color_names"
+            app:entryValues="@array/color_values"
+            app:defaultValue="#FFFFFF"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+        <ListPreference
+            app:key="outline_color"
+            app:title="لون حدود الحروف"
+            app:entries="@array/outline_names"
+            app:entryValues="@array/outline_values"
+            app:defaultValue="#000000"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+        <ListPreference
+            app:key="background"
+            app:title="خلفية الترجمة"
+            app:entries="@array/background_names"
+            app:entryValues="@array/background_values"
+            app:defaultValue="none"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+        <SeekBarPreference
+            app:key="text_size"
+            app:title="حجم الخط"
+            app:min="14"
+            android:max="36"
+            app:defaultValue="20"
+            app:showSeekBarValue="true"
+            app:iconSpaceReserved="false"
+            />
+        <SwitchPreferenceCompat
+            app:key="bold"
+            app:title="خط عريض"
+            app:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <SeekBarPreference
+            app:key="position"
+            app:title="الارتفاع عن أسفل الشاشة (%)"
+            app:min="0"
+            android:max="45"
+            app:defaultValue="8"
+            app:showSeekBarValue="true"
+            app:iconSpaceReserved="false"
+            />
+    </PreferenceCategory>
+
+    <PreferenceCategory app:title="ترجمة نص الشاشة" app:iconSpaceReserved="false">
+        <SwitchPreferenceCompat
+            app:key="ocr_enabled"
+            app:title="تفعيل ترجمة النص الموجود على الشاشة"
+            app:summary="يظهر النص العربي مكان النص الإنجليزي. المس الشاشة لإخفائه."
+            app:defaultValue="false"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            app:key="ocr_button"
+            app:dependency="ocr_enabled"
+            app:title="زر صغير «ع» للترجمة السريعة"
+            app:summary="عند إطفائه استخدم «ترجمة الشاشة» من الإشعار"
+            app:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <ListPreference
+            app:key="ocr_style"
+            app:dependency="ocr_enabled"
+            app:title="لون خلفية النص المترجم"
+            app:entries="@array/ocr_style_names"
+            app:entryValues="@array/ocr_style_values"
+            app:defaultValue="match"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory app:title="عام" app:iconSpaceReserved="false">
+        <Preference
+            app:key="reset"
+            app:title="استعادة الإعدادات الافتراضية"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+</PreferenceScreen>

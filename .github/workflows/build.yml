@@ -7,6 +7,10 @@ on:
 permissions:
   contents: write
 
+env:
+  SHERPA_VERSION: "1.13.8"
+  REL: https://github.com/k2-fsa/sherpa-onnx/releases/download
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -22,23 +26,48 @@ jobs:
         with:
           gradle-version: "8.7"
 
-      - name: Download offline speech model
-        run: bash download_model.sh
+      - name: Download sherpa-onnx library and offline models
+        run: |
+          set -e
+          mkdir -p app/libs app/src/main/assets/asr app/src/main/assets/lid app/src/main/assets/punct /tmp/m
+          curl -fsSL -o app/libs/sherpa-onnx.aar "$REL/v$SHERPA_VERSION/sherpa-onnx-$SHERPA_VERSION.aar"
+          cd /tmp/m
+          curl -fsSL "$REL/asr-models/sherpa-onnx-streaming-zipformer-en-2023-06-26.tar.bz2" | tar xj
+          curl -fsSL "$REL/asr-models/sherpa-onnx-whisper-tiny.tar.bz2" | tar xj
+          curl -fsSL "$REL/punctuation-models/sherpa-onnx-online-punct-en-2024-08-06.tar.bz2" | tar xj
+          ls -laR /tmp/m | grep -E "onnx|txt|vocab"
+          A=$GITHUB_WORKSPACE/app/src/main/assets
+          Z=sherpa-onnx-streaming-zipformer-en-2023-06-26
+          cp $Z/encoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx $A/asr/encoder.onnx
+          cp $Z/decoder-epoch-99-avg-1-chunk-16-left-128.onnx      $A/asr/decoder.onnx
+          cp $Z/joiner-epoch-99-avg-1-chunk-16-left-128.onnx       $A/asr/joiner.onnx
+          cp $Z/tokens.txt $A/asr/tokens.txt
+          cp sherpa-onnx-whisper-tiny/tiny-encoder.int8.onnx $A/lid/encoder.onnx
+          cp sherpa-onnx-whisper-tiny/tiny-decoder.int8.onnx $A/lid/decoder.onnx
+          P=sherpa-onnx-online-punct-en-2024-08-06
+          cp $(ls $P/*.int8.onnx 2>/dev/null | head -1 || ls $P/*.onnx | head -1) $A/punct/model.onnx
+          cp $P/bpe.vocab $A/punct/bpe.vocab
+          ls -la $A/*
 
-      - name: Build APK
-        run: gradle assembleDebug --no-daemon
+      - name: Build APKs
+        run: gradle assembleRelease --no-daemon --stacktrace
 
-      - name: Rename APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk Tarjeman.apk
+      - name: Collect APKs
+        run: |
+          ls -la app/build/outputs/apk/release/
+          cp app/build/outputs/apk/release/*arm64-v8a*.apk Tarjeman.apk
+          cp app/build/outputs/apk/release/*armeabi-v7a*.apk Tarjeman-32bit.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: Tarjeman-apk
-          path: Tarjeman.apk
+          path: Tarjeman*.apk
 
       - name: Publish as a download (Releases page)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
           name: ترجمان - نسخة ${{ github.run_number }}
-          files: Tarjeman.apk
+          files: |
+            Tarjeman.apk
+            Tarjeman-32bit.apk

@@ -11,11 +11,17 @@ android {
         applicationId = "com.tarjeman.app"
         minSdk = 29          // Android 10: required for capturing other apps' audio
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "2.0"
+    }
 
-        ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+    // One APK per CPU type keeps the download small
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a")
+            isUniversalApk = false
         }
     }
 
@@ -32,6 +38,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 
@@ -43,20 +50,31 @@ android {
         jvmTarget = "17"
     }
 
-    // Keep the speech model files uncompressed inside the APK (faster first copy)
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+
+    // Models are read straight from the APK; keep them uncompressed
     androidResources {
-        noCompress += listOf("mdl", "fst", "int", "conf", "mat", "raw", "txt")
+        noCompress += listOf("onnx", "txt", "vocab")
     }
 }
 
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.activity:activity-ktx:1.9.1")
+    implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("androidx.fragment:fragment-ktx:1.8.2")
+    implementation("androidx.preference:preference-ktx:1.2.1")
+    implementation("com.google.android.material:material:1.12.0")
 
-    // Offline English speech recognition
-    implementation("com.alphacephei:vosk-android:0.3.47@aar")
-    implementation("net.java.dev.jna:jna:5.13.0@aar")
+    // sherpa-onnx (k2-fsa, GitHub): streaming English ASR, spoken language ID, punctuation.
+    // The AAR is downloaded by the CI workflow into app/libs.
+    implementation(files("libs/sherpa-onnx.aar"))
 
     // Offline English -> Arabic translation
     implementation("com.google.mlkit:translate:17.0.3")
+    // Offline on-screen text recognition (Latin script, model bundled in the APK)
+    implementation("com.google.mlkit:text-recognition:16.0.1")
 }

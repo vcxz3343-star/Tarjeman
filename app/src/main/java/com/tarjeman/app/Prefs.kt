@@ -1,26 +1,55 @@
 package com.tarjeman.app
 
 import android.content.Context
+import android.content.SharedPreferences
+import android.graphics.Color
+import androidx.preference.PreferenceManager
 
-/** Subtitle appearance settings chosen inside the app. */
+/** All user settings (edited in SettingsActivity, read everywhere). */
 object Prefs {
-    private const val FILE = "tarjeman"
-    private const val KEY_SIZE = "text_size_sp"
-    private const val KEY_POS = "bottom_percent"
+
+    // keys
+    const val AUDIO_SOURCE = "audio_source"          // "playback" | "mic"
+    const val ENGLISH_ONLY = "english_only"
+    const val SPEED_MODE = "speed_mode"              // "fast" | "balanced" | "accurate"
+    const val VOICE_BOOST = "voice_boost"
+    const val SHOW_ORIGINAL = "show_original"
+    const val LINES = "lines"                        // "1" | "2"
+    const val HIDE_DELAY = "hide_delay"              // seconds
+    const val TEXT_SIZE = "text_size"
+    const val TEXT_COLOR = "text_color"
+    const val OUTLINE_COLOR = "outline_color"
+    const val BACKGROUND = "background"              // "none" | "shadow" | "solid"
+    const val BOLD = "bold"
+    const val POSITION = "position"                  // % from bottom
+    const val OCR_ENABLED = "ocr_enabled"
+    const val OCR_BUTTON = "ocr_button"
+    const val OCR_STYLE = "ocr_style"                // "match" | "dark" | "light"
 
     const val MIN_SIZE = 14
-    const val MAX_SIZE = 34
-    const val MAX_POS = 45
+    const val MAX_SIZE = 36
 
-    fun textSize(c: Context) =
-        c.getSharedPreferences(FILE, Context.MODE_PRIVATE).getInt(KEY_SIZE, 20)
+    fun sp(c: Context): SharedPreferences = PreferenceManager.getDefaultSharedPreferences(c)
 
-    /** Distance of the subtitle from the bottom of the screen, in % of screen height. */
-    fun bottomPercent(c: Context) =
-        c.getSharedPreferences(FILE, Context.MODE_PRIVATE).getInt(KEY_POS, 8)
-
-    fun save(c: Context, size: Int, bottom: Int) {
-        c.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
-            .putInt(KEY_SIZE, size).putInt(KEY_POS, bottom).apply()
+    fun audioSource(c: Context) = sp(c).getString(AUDIO_SOURCE, "playback") ?: "playback"
+    fun englishOnly(c: Context) = sp(c).getBoolean(ENGLISH_ONLY, true)
+    fun speedMode(c: Context) = sp(c).getString(SPEED_MODE, "balanced") ?: "balanced"
+    fun voiceBoost(c: Context) = sp(c).getBoolean(VOICE_BOOST, true)
+    fun showOriginal(c: Context) = sp(c).getBoolean(SHOW_ORIGINAL, false)
+    fun lines(c: Context) = (sp(c).getString(LINES, "2") ?: "2").toIntOrNull() ?: 2
+    fun hideDelayMs(c: Context) = sp(c).getInt(HIDE_DELAY, 3) * 1000L
+    fun textSize(c: Context) = sp(c).getInt(TEXT_SIZE, 20).coerceIn(MIN_SIZE, MAX_SIZE)
+    fun textColor(c: Context) = parse(sp(c).getString(TEXT_COLOR, "#FFFFFF"), Color.WHITE)
+    fun outlineColor(c: Context): Int? {
+        val v = sp(c).getString(OUTLINE_COLOR, "#000000")
+        return if (v == "none") null else parse(v, Color.BLACK)
     }
+    fun background(c: Context) = sp(c).getString(BACKGROUND, "none") ?: "none"
+    fun bold(c: Context) = sp(c).getBoolean(BOLD, true)
+    fun position(c: Context) = sp(c).getInt(POSITION, 8)
+    fun ocrEnabled(c: Context) = sp(c).getBoolean(OCR_ENABLED, false)
+    fun ocrButton(c: Context) = sp(c).getBoolean(OCR_BUTTON, true)
+    fun ocrStyle(c: Context) = sp(c).getString(OCR_STYLE, "match") ?: "match"
+
+    private fun parse(v: String?, def: Int) = try { Color.parseColor(v) } catch (_: Exception) { def }
 }

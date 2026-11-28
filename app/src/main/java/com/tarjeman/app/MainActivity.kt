@@ -9,22 +9,20 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.util.TypedValue
+import android.graphics.Typeface
 import android.view.View
 import android.widget.Button
 import android.widget.ProgressBar
-import android.widget.SeekBar
 import android.widget.TextView
-import androidx.activity.ComponentActivity
+import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
 
     private lateinit var btn: Button
     private lateinit var status: TextView
-    private lateinit var preview: TextView
-    private lateinit var lblSize: TextView
-    private lateinit var lblPos: TextView
+    private lateinit var preview: CaptionTextView
     private var busy = false
 
     // offline package views
@@ -68,8 +66,9 @@ class MainActivity : ComponentActivity() {
         btn = findViewById(R.id.btnToggle)
         status = findViewById(R.id.txtStatus)
         preview = findViewById(R.id.preview)
-        lblSize = findViewById(R.id.lblSize)
-        lblPos = findViewById(R.id.lblPos)
+        findViewById<Button>(R.id.btnSettings).setOnClickListener {
+            startActivity(Intent(this, SettingsActivity::class.java))
+        }
 
         btn.setOnClickListener {
             if (TranslatorService.isRunning) {
@@ -83,13 +82,13 @@ class MainActivity : ComponentActivity() {
                 proceed()
             }
         }
-        setupStyleControls()
         setupPack()
     }
 
     override fun onResume() {
         super.onResume()
         refreshUi()
+        applyPreview()
     }
 
     private fun refreshUi() {
@@ -100,43 +99,13 @@ class MainActivity : ComponentActivity() {
         )
     }
 
-    // ---------------- subtitle appearance ----------------
+    // ---------------- subtitle preview ----------------
 
-    private fun setupStyleControls() {
-        val seekSize = findViewById<SeekBar>(R.id.seekSize)
-        val seekPos = findViewById<SeekBar>(R.id.seekPos)
-        seekSize.max = Prefs.MAX_SIZE - Prefs.MIN_SIZE
-        seekPos.max = Prefs.MAX_POS
-        seekSize.progress = Prefs.textSize(this) - Prefs.MIN_SIZE
-        seekPos.progress = Prefs.bottomPercent(this)
-
-        val listener = object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(s: SeekBar, p: Int, fromUser: Boolean) {
-                val size = seekSize.progress + Prefs.MIN_SIZE
-                val pos = seekPos.progress
-                applyPreview(size, pos)
-                if (fromUser) {
-                    Prefs.save(this@MainActivity, size, pos)
-                    if (TranslatorService.isRunning) {
-                        startService(
-                            Intent(this@MainActivity, TranslatorService::class.java)
-                                .setAction(TranslatorService.ACTION_STYLE)
-                        )
-                    }
-                }
-            }
-            override fun onStartTrackingTouch(s: SeekBar) {}
-            override fun onStopTrackingTouch(s: SeekBar) {}
-        }
-        seekSize.setOnSeekBarChangeListener(listener)
-        seekPos.setOnSeekBarChangeListener(listener)
-        applyPreview(Prefs.textSize(this), Prefs.bottomPercent(this))
-    }
-
-    private fun applyPreview(size: Int, pos: Int) {
-        preview.setTextSize(TypedValue.COMPLEX_UNIT_SP, size.toFloat())
-        lblSize.text = "حجم الخط: $size"
-        lblPos.text = "الارتفاع عن أسفل الشاشة: $pos%"
+    private fun applyPreview() {
+        preview.setTextSize(TypedValue.COMPLEX_UNIT_SP, Prefs.textSize(this).toFloat())
+        preview.fillColor = Prefs.textColor(this)
+        preview.outlineColor = Prefs.outlineColor(this)
+        preview.typeface = if (Prefs.bold(this)) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
     }
 
     // ---------------- offline package ----------------

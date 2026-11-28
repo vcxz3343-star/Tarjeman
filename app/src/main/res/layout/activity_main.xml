@@ -129,21 +129,12 @@
             android:textColor="#1F2937"
             android:textSize="15sp" />
 
-        <!-- Subtitle appearance -->
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="32dp"
-            android:text="شكل الترجمة"
-            android:textColor="#111827"
-            android:textSize="18sp"
-            android:textStyle="bold" />
-
+        <!-- Subtitle preview -->
         <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="140dp"
-            android:layout_marginTop="12dp"
-            android:background="#3A4A5C">
+            android:layout_height="120dp"
+            android:layout_marginTop="28dp"
+            android:background="@drawable/preview_bg">
 
             <com.tarjeman.app.CaptionTextView
                 android:id="@+id/preview"
@@ -154,44 +145,25 @@
                 android:gravity="center"
                 android:paddingStart="12dp"
                 android:paddingEnd="12dp"
-                android:text="هكذا ستظهر الترجمة داخل الفيديو"
-                android:textStyle="bold" />
+                android:text="هكذا ستظهر الترجمة داخل الفيديو" />
         </FrameLayout>
 
-        <TextView
-            android:id="@+id/lblSize"
+        <Button
+            android:id="@+id/btnSettings"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:textColor="#374151"
-            android:textSize="15sp" />
-
-        <SeekBar
-            android:id="@+id/seekSize"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp" />
-
-        <TextView
-            android:id="@+id/lblPos"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="56dp"
             android:layout_marginTop="16dp"
-            android:textColor="#374151"
-            android:textSize="15sp" />
-
-        <SeekBar
-            android:id="@+id/seekPos"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp" />
+            android:backgroundTint="#374151"
+            android:text="⚙  الإعدادات"
+            android:textColor="#FFFFFF"
+            android:textSize="16sp" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="28dp"
             android:lineSpacingExtra="6dp"
-            android:text="• اضغط «تفعيل الترجمة» ثم افتح أي فيديو.\n• تظهر الترجمة عندما يتكلم أحد، وتختفي وحدها عند السكوت.\n• للإيقاف: ارجع للتطبيق، أو اضغط «إيقاف» من الإشعار.\n• عند سؤالك عن المشاركة اختر «الشاشة بالكامل»."
+            android:text="• اضغط «تفعيل الترجمة» ثم افتح أي فيديو.\n• كل جملة تظهر في سطر جديد، والكلام غير الإنجليزي يُتجاهل.\n• لترجمة نص الشاشة: فعّلها من الإعدادات، ثم اضغط الزر الصغير «ع» أو «ترجمة الشاشة» من الإشعار. المس الشاشة لإخفاء الترجمة.\n• للإيقاف: ارجع للتطبيق، أو اضغط «إيقاف» من الإشعار.\n• عند سؤالك عن المشاركة اختر «الشاشة بالكامل»."
             android:textColor="#374151"
             android:textSize="15sp" />
     </LinearLayout>

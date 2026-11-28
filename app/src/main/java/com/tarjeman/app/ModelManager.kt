@@ -13,18 +13,15 @@ import com.google.mlkit.nl.translate.TranslateRemoteModel
 import com.google.mlkit.nl.translate.Translation
 import com.google.mlkit.nl.translate.Translator
 import com.google.mlkit.nl.translate.TranslatorOptions
-import java.io.File
 import java.util.concurrent.Executors
 
 /**
  * The offline package = two models:
- *  1. Vosk English speech model (bundled in assets/model-en-us, unpacked to internal storage once)
+ *  1. sherpa-onnx speech models (bundled in the APK assets)
  *  2. ML Kit English->Arabic translation model (downloaded once, then works fully offline)
  */
 object ModelManager {
 
-    private const val ASSET_DIR = "model-en-us"
-    private const val MODEL_VERSION = "1"
     private const val SPEECH_WEIGHT = 30      // % of the bar for unpacking the speech model
     private const val TRANSLATION_MB = 30     // approx. size of the Arabic model, for display
 
@@ -34,9 +31,6 @@ object ModelManager {
     /** Progress update: [percent] 0..100, or -1 when the exact amount is unknown. */
     data class Progress(val title: String, val percent: Int, val detail: String)
 
-    fun voskModelDir(context: Context): File = File(context.filesDir, "vosk-en")
-    private fun markerFile(context: Context) = File(voskModelDir(context), ".ready_v$MODEL_VERSION")
-    fun isVoskReady(context: Context) = markerFile(context).exists()
 
     private val arabicModel = TranslateRemoteModel.Builder(TranslateLanguage.ARABIC).build()
 
@@ -49,7 +43,7 @@ object ModelManager {
 
     /** Reports (speechReady, translationReady) on the main thread. */
     fun checkStatus(context: Context, result: (Boolean, Boolean) -> Unit) {
-        val speech = isVoskReady(context)
+        val speech = speechModelsPresent(context)
         RemoteModelManager.getInstance().isModelDownloaded(arabicModel)
             .addOnSuccessListener { result(speech, it) }
             .addOnFailureListener { result(speech, false) }
@@ -69,21 +63,26 @@ object ModelManager {
         onError: (String) -> Unit
     ) {
         val app = context.applicationContext
+        onProgress(Progress("التحقق من نماذج فهم الكلام…", 5, ""))
         io.execute {
-            try {
-                copyVoskModel(app) { done, total ->
-                    val pct = if (total > 0) (done * SPEECH_WEIGHT / total).toInt() else 0
-                    main.post {
-                        onProgress(Progress("تجهيز نموذج فهم الكلام الإنجليزي…", pct, "${mb(done)} / ${mb(total)} MB"))
-                    }
+            val ok = speechModelsPresent(app)
+            main.post {
+                if (!ok) {
+                    onError("نماذج الكلام غير موجودة داخل التطبيق. نزّل النسخة الصحيحة من التطبيق.")
+                } else {
+                    onProgress(Progress("نماذج الكلام جاهزة ✓", SPEECH_WEIGHT, ""))
+                    downloadTranslation(app, onProgress, onDone, onError)
                 }
-            } catch (e: Exception) {
-                main.post { onError(e.message ?: "خطأ في نموذج الكلام") }
-                return@execute
             }
-            main.post { downloadTranslation(app, onProgress, onDone, onError) }
         }
     }
+
+    /** Speech models ship inside the APK (assets/asr, assets/lid, assets/punct). */
+    fun speechModelsPresent(context: Context): Boolean = try {
+        val a = context.assets
+        listOf("asr" to "encoder.onnx", "asr" to "tokens.txt", "lid" to "encoder.onnx")
+            .all { (dir, f) -> a.list(dir)?.contains(f) == true }
+    } catch (_: Exception) { false }
 
     private fun downloadTranslation(
         app: Context,
@@ -156,63 +155,4 @@ object ModelManager {
     }
 
     private fun mb(bytes: Long) = String.format(java.util.Locale.US, "%.1f", bytes / 1048576.0)
-
-    // ------------------------------------------------------------------
-    // Speech model unpacking
-    // ------------------------------------------------------------------
-
-    private fun copyVoskModel(context: Context, progress: (Long, Long) -> Unit) {
-        if (isVoskReady(context)) return
-        val list = context.assets.list(ASSET_DIR)
-        if (list.isNullOrEmpty()) {
-            throw IllegalStateException("نموذج الكلام غير موجود داخل التطبيق.")
-        }
-        val files = mutableListOf<String>()
-        collectFiles(context, ASSET_DIR, files)
-        val total = files.sumOf { assetSize(context, it) }
-
-        val target = voskModelDir(context)
-        target.deleteRecursively()
-        var done = 0L
-        var lastReport = 0L
-        val buf = ByteArray(256 * 1024)
-        for (path in files) {
-            val out = File(target, path.removePrefix("$ASSET_DIR/"))
-            out.parentFile?.mkdirs()
-            context.assets.open(path).use { input ->
-                out.outputStream().use { output ->
-                    while (true) {
-                        val n = input.read(buf)
-                        if (n < 0) break
-                        output.write(buf, 0, n)
-                        done += n
-                        if (done - lastReport > 512 * 1024) {
-                            lastReport = done
-                            progress(done, total)
-                        }
-                    }
-                }
-            }
-        }
-        progress(total, total)
-        markerFile(context).createNewFile()
-    }
-
-    private fun collectFiles(context: Context, path: String, out: MutableList<String>) {
-        val children = context.assets.list(path) ?: emptyArray()
-        if (children.isEmpty()) out += path
-        else children.forEach { collectFiles(context, "$path/$it", out) }
-    }
-
-    private fun assetSize(context: Context, path: String): Long = try {
-        context.assets.openFd(path).use { it.length }
-    } catch (_: Exception) {
-        // Compressed asset: count its bytes
-        context.assets.open(path).use { input ->
-            var n = 0L
-            val b = ByteArray(64 * 1024)
-            while (true) { val r = input.read(b); if (r < 0) break; n += r }
-            n
-        }
-    }
 }
