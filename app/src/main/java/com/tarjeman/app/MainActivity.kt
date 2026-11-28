@@ -9,7 +9,9 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.util.TypedValue
+import android.view.View
 import android.widget.Button
+import android.widget.ProgressBar
 import android.widget.SeekBar
 import android.widget.TextView
 import androidx.activity.ComponentActivity
@@ -24,6 +26,16 @@ class MainActivity : ComponentActivity() {
     private lateinit var lblSize: TextView
     private lateinit var lblPos: TextView
     private var busy = false
+
+    // offline package views
+    private lateinit var packTitle: TextView
+    private lateinit var packBar: ProgressBar
+    private lateinit var packPercent: TextView
+    private lateinit var packDetail: TextView
+    private lateinit var packButton: Button
+    private var packReady = false
+    private var packDownloading = false
+    private var continueAfterPack = false
 
     private val permissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
@@ -72,6 +84,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         setupStyleControls()
+        setupPack()
     }
 
     override fun onResume() {
@@ -126,6 +139,80 @@ class MainActivity : ComponentActivity() {
         lblPos.text = "الارتفاع عن أسفل الشاشة: $pos%"
     }
 
+    // ---------------- offline package ----------------
+
+    private fun setupPack() {
+        packTitle = findViewById(R.id.txtPackTitle)
+        packBar = findViewById(R.id.progressPack)
+        packPercent = findViewById(R.id.txtPackPercent)
+        packDetail = findViewById(R.id.txtPackDetail)
+        packButton = findViewById(R.id.btnDownloadPack)
+        packButton.setOnClickListener { startPackDownload() }
+
+        packBar.isIndeterminate = true
+        ModelManager.checkStatus(this) { speech, translation ->
+            if (speech && translation) {
+                showPackReady()
+            } else {
+                // Start automatically the first time the app is opened
+                startPackDownload()
+            }
+        }
+    }
+
+    private fun startPackDownload() {
+        if (packDownloading || packReady) return
+        packDownloading = true
+        packButton.visibility = View.GONE
+        btn.isEnabled = false
+        packTitle.setTextColor(0xFF374151.toInt())
+        ModelManager.prepare(
+            this,
+            onProgress = { p ->
+                packTitle.text = p.title
+                packDetail.text = p.detail
+                if (p.percent < 0) {
+                    packBar.isIndeterminate = true
+                    packPercent.text = ""
+                } else {
+                    packBar.isIndeterminate = false
+                    packBar.setProgress(p.percent, true)
+                    packPercent.text = "${p.percent}%"
+                }
+            },
+            onDone = {
+                packDownloading = false
+                btn.isEnabled = true
+                showPackReady()
+                if (continueAfterPack) {
+                    continueAfterPack = false
+                    proceed()
+                }
+            },
+            onError = { msg ->
+                packDownloading = false
+                continueAfterPack = false
+                btn.isEnabled = true
+                packBar.isIndeterminate = false
+                packTitle.text = msg
+                packTitle.setTextColor(0xFFDC2626.toInt())
+                packButton.text = "تنزيل الحزمة"
+                packButton.visibility = View.VISIBLE
+            }
+        )
+    }
+
+    private fun showPackReady() {
+        packReady = true
+        packBar.isIndeterminate = false
+        packBar.progress = 100
+        packPercent.text = "100%"
+        packTitle.text = "✓ الحزمة جاهزة. التطبيق يعمل الآن بدون إنترنت."
+        packTitle.setTextColor(0xFF0F9D58.toInt())
+        packDetail.text = ""
+        packButton.visibility = View.GONE
+    }
+
     // ---------------- activation flow ----------------
 
     /** Walks through every requirement in order; called again after each one is satisfied. */
@@ -150,23 +237,14 @@ class MainActivity : ComponentActivity() {
             return
         }
 
-        busy = true
-        btn.isEnabled = false
-        ModelManager.prepare(
-            this,
-            onProgress = { status.text = it },
-            onDone = {
-                busy = false
-                btn.isEnabled = true
-                status.text = "النماذج جاهزة ✓"
-                val mpm = getSystemService(MediaProjectionManager::class.java)
-                projectionLauncher.launch(mpm.createScreenCaptureIntent())
-            },
-            onError = {
-                busy = false
-                btn.isEnabled = true
-                status.text = it
-            }
-        )
+        if (!packReady) {
+            status.text = "يجب تنزيل حزمة العمل بدون إنترنت أولاً."
+            continueAfterPack = true
+            startPackDownload()
+            return
+        }
+
+        val mpm = getSystemService(MediaProjectionManager::class.java)
+        projectionLauncher.launch(mpm.createScreenCaptureIntent())
     }
 }
