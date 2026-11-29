@@ -22,6 +22,8 @@ object Prefs {
     const val BACKGROUND = "background"              // "none" | "shadow" | "solid"
     const val BOLD = "bold"
     const val POSITION = "position"                  // % from bottom
+    const val SPEAKER_COLORS = "speaker_colors"
+    const val SPEAKER_SENSITIVITY = "speaker_sensitivity"   // "low" | "medium" | "high"
     const val OCR_ENABLED = "ocr_enabled"
     const val OCR_BUTTON = "ocr_button"
     const val OCR_STYLE = "ocr_style"                // "match" | "dark" | "light"
@@ -47,6 +49,19 @@ object Prefs {
     fun background(c: Context) = sp(c).getString(BACKGROUND, "none") ?: "none"
     fun bold(c: Context) = sp(c).getBoolean(BOLD, true)
     fun position(c: Context) = sp(c).getInt(POSITION, 8)
+    fun speakerColors(c: Context) = sp(c).getBoolean(SPEAKER_COLORS, true)
+    fun speakerSensitivity(c: Context) = sp(c).getString(SPEAKER_SENSITIVITY, "medium") ?: "medium"
+
+    /** Colour for a speaker: speaker 0 = the chosen text colour, others = distinct colours. */
+    fun speakerColor(c: Context, speaker: Int): Int {
+        val base = textColor(c)
+        if (speaker <= 0) return base
+        val palette = listOf("#FFEB3B", "#4DD0E1", "#69F0AE", "#FFB74D", "#F48FB1", "#B39DDB", "#FFFFFF")
+            .map { Color.parseColor(it) }
+            .filter { it != base }
+        return palette[(speaker - 1) % palette.size]
+    }
+
     fun ocrEnabled(c: Context) = sp(c).getBoolean(OCR_ENABLED, false)
     fun ocrButton(c: Context) = sp(c).getBoolean(OCR_BUTTON, true)
     fun ocrStyle(c: Context) = sp(c).getString(OCR_STYLE, "match") ?: "match"

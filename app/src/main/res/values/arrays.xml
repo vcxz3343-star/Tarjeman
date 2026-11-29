@@ -82,4 +82,14 @@
         <item>dark</item>
         <item>light</item>
     </string-array>
+    <string-array name="speaker_sens_names">
+        <item>منخفضة (ألوان أقل، يدمج الأصوات المتشابهة)</item>
+        <item>متوسطة (موصى به)</item>
+        <item>عالية (يفرّق حتى بين الأصوات المتشابهة)</item>
+    </string-array>
+    <string-array name="speaker_sens_values">
+        <item>low</item>
+        <item>medium</item>
+        <item>high</item>
+    </string-array>
 </resources>

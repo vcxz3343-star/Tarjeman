@@ -31,6 +31,7 @@ class CaptionOverlay(
         var english = ""
         var arabic = ""
         var final = false
+        var speaker = -1
         var seq = 0          // newest partial request
         var applied = 0      // newest partial shown
         var pending: String? = null
@@ -90,17 +91,19 @@ class CaptionOverlay(
     // Events from the speech engine (main thread)
     // ------------------------------------------------------------------
 
-    fun onPartial(id: Int, english: String) {
+    fun onPartial(id: Int, english: String, speaker: Int) {
         val line = lineFor(id) ?: return
         if (line.final) return
+        if (speaker != line.speaker) { line.speaker = speaker; if (line.arabic.isNotBlank()) render() }
         line.english = english
         line.pending = english
         if (!line.inFlight) translatePartial(line)
     }
 
-    fun onFinal(id: Int, english: String) {
+    fun onFinal(id: Int, english: String, speaker: Int) {
         val line = lineFor(id) ?: return
         line.english = english
+        line.speaker = speaker
         line.final = true
         line.pending = null
         translator.translate(english).addOnSuccessListener { arabic ->
@@ -169,6 +172,9 @@ class CaptionOverlay(
             v.visibility = View.GONE
             return
         }
+        val color = Prefs.speakerColor(context, line.speaker)
+        v.fillColor = if (v === prevView)
+            Color.argb(175, Color.red(color), Color.green(color), Color.blue(color)) else color
         val sb = SpannableStringBuilder(line.arabic)
         if (showOriginal && line.english.isNotBlank()) {
             val start = sb.length

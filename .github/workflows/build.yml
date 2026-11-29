@@ -29,7 +29,10 @@ jobs:
       - name: Download sherpa-onnx library and offline models
         run: |
           set -e
-          mkdir -p app/libs app/src/main/assets/asr app/src/main/assets/lid app/src/main/assets/punct /tmp/m
+          mkdir -p app/libs app/src/main/assets/asr app/src/main/assets/lid app/src/main/assets/punct app/src/main/assets/spk /tmp/m
+          # speaker voice-print model (English VoxCeleb); fall back to WeSpeaker if unavailable
+          curl -fsSL -o app/src/main/assets/spk/model.onnx "$REL/speaker-recongition-models/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx" || \
+          curl -fsSL -o app/src/main/assets/spk/model.onnx "$REL/speaker-recongition-models/wespeaker_en_voxceleb_resnet34.onnx"
           curl -fsSL -o app/libs/sherpa-onnx.aar "$REL/v$SHERPA_VERSION/sherpa-onnx-$SHERPA_VERSION.aar"
           cd /tmp/m
           curl -fsSL "$REL/asr-models/sherpa-onnx-streaming-zipformer-en-2023-06-26.tar.bz2" | tar xj

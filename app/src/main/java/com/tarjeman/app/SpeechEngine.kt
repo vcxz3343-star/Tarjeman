@@ -31,8 +31,9 @@ import kotlin.math.sqrt
 class SpeechEngine(private val context: Context, private val listener: Listener) {
 
     interface Listener {
-        fun onPartial(id: Int, english: String)
-        fun onFinal(id: Int, english: String)
+        /** [speaker] = voice number (0,1,2…) or -1 when speaker colours are off. */
+        fun onPartial(id: Int, english: String, speaker: Int)
+        fun onFinal(id: Int, english: String, speaker: Int)
         fun onDrop(id: Int)
     }
 
@@ -99,6 +100,7 @@ class SpeechEngine(private val context: Context, private val listener: Listener)
                     )
                 )
             }
+            if (Prefs.speakerColors(context)) SpeakerTracker.load(context)
             if (punct == null) {
                 punct = try {
                     OnlinePunctuation(
@@ -156,6 +158,9 @@ class SpeechEngine(private val context: Context, private val listener: Listener)
         val langBox = java.util.concurrent.atomic.AtomicReference(Pair(0, Lang.UNKNOWN))
         var lidRequested = false
         var dropped = false
+        val spkBox = java.util.concurrent.atomic.AtomicReference(Pair(0, -1))
+        var speaker = -1
+        SpeakerTracker.reset()
         var lastSent = ""
         var lastEnglishAt = 0L
 
@@ -190,16 +195,22 @@ class SpeechEngine(private val context: Context, private val listener: Listener)
                 // pick up an async language result for this sentence
                 val box = langBox.get()
                 if (box.first == id && lang == Lang.UNKNOWN) lang = box.second
+                val colors = Prefs.speakerColors(context)
+                val sbox = spkBox.get()
+                if (colors && sbox.first == id && sbox.second >= 0) speaker = sbox.second
 
                 if (text.isNotEmpty() && !dropped) {
-                    if (englishOnly && lang == Lang.UNKNOWN && !lidRequested &&
-                        utterance.seconds() >= LID_MIN_SECONDS
+                    if (!lidRequested && utterance.seconds() >= LID_MIN_SECONDS &&
+                        ((englishOnly && lang == Lang.UNKNOWN) || colors)
                     ) {
                         lidRequested = true
                         val audio = utterance.copy()
                         val forId = id
+                        val needLid = englishOnly && lang == Lang.UNKNOWN
+                        val sens = Prefs.speakerSensitivity(context)
                         lidExecutor.execute {
-                            langBox.set(Pair(forId, detect(audio)))
+                            if (needLid) langBox.set(Pair(forId, detect(audio)))
+                            if (colors) spkBox.set(Pair(forId, SpeakerTracker.identify(audio, sens, false)))
                         }
                     }
                     if (englishOnly && lang == Lang.OTHER) {
@@ -210,7 +221,8 @@ class SpeechEngine(private val context: Context, private val listener: Listener)
                         val show = !englishOnly || lang == Lang.ENGLISH || (lang == Lang.UNKNOWN && recentEnglish)
                         if (show && text != lastSent) {
                             lastSent = text
-                            listener.onPartial(id, TextCleaner.casing(text))
+                            val who = if (!colors) -1 else if (speaker >= 0) speaker else SpeakerTracker.lastSpeaker()
+                            listener.onPartial(id, TextCleaner.casing(text), who)
                         }
                     }
                 }
@@ -223,7 +235,10 @@ class SpeechEngine(private val context: Context, private val listener: Listener)
                             else detect(utterance.copy())
                         }
                         if ((!englishOnly || lang != Lang.OTHER) && TextCleaner.meaningful(text)) {
-                            listener.onFinal(id, punctuate(text))
+                            val who = if (!colors) -1 else SpeakerTracker.identify(
+                                utterance.copy(), Prefs.speakerSensitivity(context), true
+                            )
+                            listener.onFinal(id, punctuate(text), who)
                             lastEnglishAt = SystemClock.uptimeMillis()
                         } else {
                             listener.onDrop(id)
@@ -236,6 +251,7 @@ class SpeechEngine(private val context: Context, private val listener: Listener)
                     lidRequested = false
                     dropped = false
                     lastSent = ""
+                    speaker = -1
                 }
             }
         } finally {

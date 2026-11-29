@@ -169,8 +169,8 @@ class TranslatorService : Service(), SpeechEngine.Listener,
         return record
     }
 
-    override fun onPartial(id: Int, english: String) { main.post { captions?.onPartial(id, english) } }
-    override fun onFinal(id: Int, english: String) { main.post { captions?.onFinal(id, english) } }
+    override fun onPartial(id: Int, english: String, speaker: Int) { main.post { captions?.onPartial(id, english, speaker) } }
+    override fun onFinal(id: Int, english: String, speaker: Int) { main.post { captions?.onFinal(id, english, speaker) } }
     override fun onDrop(id: Int) { main.post { captions?.onDrop(id) } }
 
     // ------------------------------------------------------------------
@@ -179,7 +179,7 @@ class TranslatorService : Service(), SpeechEngine.Listener,
 
     override fun onSharedPreferenceChanged(sp: SharedPreferences?, key: String?) {
         when (key) {
-            Prefs.AUDIO_SOURCE, Prefs.SPEED_MODE -> restartEngine()
+            Prefs.AUDIO_SOURCE, Prefs.SPEED_MODE, Prefs.SPEAKER_COLORS -> restartEngine()
             Prefs.OCR_ENABLED, Prefs.OCR_BUTTON -> {
                 screen?.setButtonVisible(Prefs.ocrEnabled(this) && Prefs.ocrButton(this))
                 if (!Prefs.ocrEnabled(this)) screen?.clearLabels()

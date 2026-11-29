@@ -105,6 +105,24 @@
             />
     </PreferenceCategory>
 
+    <PreferenceCategory app:title="تمييز المتكلمين" app:iconSpaceReserved="false">
+        <SwitchPreferenceCompat
+            app:key="speaker_colors"
+            app:title="لون مختلف لكل شخص يتكلم"
+            app:summary="يتعرف على صوت كل شخص، ويعطيه لوناً ثابتاً طوال الفيديو. المتكلم الأول يأخذ «لون الترجمة»."
+            app:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <ListPreference
+            app:key="speaker_sensitivity"
+            app:dependency="speaker_colors"
+            app:title="دقة التمييز بين الأصوات"
+            app:entries="@array/speaker_sens_names"
+            app:entryValues="@array/speaker_sens_values"
+            app:defaultValue="medium"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
     <PreferenceCategory app:title="ترجمة نص الشاشة" app:iconSpaceReserved="false">
         <SwitchPreferenceCompat
             app:key="ocr_enabled"
