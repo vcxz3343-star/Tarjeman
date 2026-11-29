@@ -7,4 +7,7 @@ app/src/main/assets/asr/
 app/src/main/assets/lid/
 app/src/main/assets/punct/
 app/src/main/assets/spk/
+app/src/main/assets/asr2/
+app/src/main/assets/vad/
+app/src/main/assets/denoise/
 app/libs/

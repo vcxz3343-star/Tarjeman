@@ -13,6 +13,8 @@ object Prefs {
     const val ENGLISH_ONLY = "english_only"
     const val SPEED_MODE = "speed_mode"              // "fast" | "balanced" | "accurate"
     const val VOICE_BOOST = "voice_boost"
+    const val NOISE_REMOVAL = "noise_removal"
+    const val SECOND_PASS = "second_pass"
     const val SHOW_ORIGINAL = "show_original"
     const val LINES = "lines"                        // "1" | "2"
     const val HIDE_DELAY = "hide_delay"              // seconds
@@ -36,6 +38,8 @@ object Prefs {
     fun audioSource(c: Context) = sp(c).getString(AUDIO_SOURCE, "playback") ?: "playback"
     fun englishOnly(c: Context) = sp(c).getBoolean(ENGLISH_ONLY, true)
     fun speedMode(c: Context) = sp(c).getString(SPEED_MODE, "balanced") ?: "balanced"
+    fun noiseRemoval(c: Context) = sp(c).getBoolean(NOISE_REMOVAL, true)
+    fun secondPass(c: Context) = sp(c).getBoolean(SECOND_PASS, true)
     fun voiceBoost(c: Context) = sp(c).getBoolean(VOICE_BOOST, true)
     fun showOriginal(c: Context) = sp(c).getBoolean(SHOW_ORIGINAL, false)
     fun lines(c: Context) = (sp(c).getString(LINES, "2") ?: "2").toIntOrNull() ?: 2

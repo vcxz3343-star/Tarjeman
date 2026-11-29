@@ -29,22 +29,31 @@ jobs:
       - name: Download sherpa-onnx library and offline models
         run: |
           set -e
-          mkdir -p app/libs app/src/main/assets/asr app/src/main/assets/lid app/src/main/assets/punct app/src/main/assets/spk /tmp/m
+          mkdir -p app/libs app/src/main/assets/asr app/src/main/assets/lid app/src/main/assets/punct app/src/main/assets/spk app/src/main/assets/asr2 app/src/main/assets/vad app/src/main/assets/denoise /tmp/m
+          # voice activity detection + speech enhancement (noise / music removal)
+          curl -fsSL -o app/src/main/assets/vad/silero_vad.onnx "$REL/asr-models/silero_vad.onnx"
+          curl -fsSL -o app/src/main/assets/denoise/gtcrn.onnx "$REL/speech-enhancement-models/gtcrn_simple.onnx"
           # speaker voice-print model (English VoxCeleb); fall back to WeSpeaker if unavailable
           curl -fsSL -o app/src/main/assets/spk/model.onnx "$REL/speaker-recongition-models/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx" || \
           curl -fsSL -o app/src/main/assets/spk/model.onnx "$REL/speaker-recongition-models/wespeaker_en_voxceleb_resnet34.onnx"
           curl -fsSL -o app/libs/sherpa-onnx.aar "$REL/v$SHERPA_VERSION/sherpa-onnx-$SHERPA_VERSION.aar"
           cd /tmp/m
-          curl -fsSL "$REL/asr-models/sherpa-onnx-streaming-zipformer-en-2023-06-26.tar.bz2" | tar xj
+          curl -fsSL "$REL/asr-models/sherpa-onnx-streaming-zipformer-en-kroko-2025-08-06.tar.bz2" | tar xj
+          curl -fsSL "$REL/asr-models/sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8.tar.bz2" | tar xj
           curl -fsSL "$REL/asr-models/sherpa-onnx-whisper-tiny.tar.bz2" | tar xj
           curl -fsSL "$REL/punctuation-models/sherpa-onnx-online-punct-en-2024-08-06.tar.bz2" | tar xj
           ls -laR /tmp/m | grep -E "onnx|txt|vocab"
           A=$GITHUB_WORKSPACE/app/src/main/assets
-          Z=sherpa-onnx-streaming-zipformer-en-2023-06-26
-          cp $Z/encoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx $A/asr/encoder.onnx
-          cp $Z/decoder-epoch-99-avg-1-chunk-16-left-128.onnx      $A/asr/decoder.onnx
-          cp $Z/joiner-epoch-99-avg-1-chunk-16-left-128.onnx       $A/asr/joiner.onnx
-          cp $Z/tokens.txt $A/asr/tokens.txt
+          # live recognizer: Kroko streaming Zipformer (2025)
+          Z=sherpa-onnx-streaming-zipformer-en-kroko-2025-08-06
+          cp $Z/encoder.onnx $A/asr/encoder.onnx
+          cp $Z/decoder.onnx $A/asr/decoder.onnx
+          cp $Z/joiner.onnx  $A/asr/joiner.onnx
+          cp $Z/tokens.txt   $A/asr/tokens.txt
+          # sentence re-recognition: NVIDIA Parakeet TDT-CTC 110M
+          N=sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8
+          cp $N/model.int8.onnx $A/asr2/model.int8.onnx
+          cp $N/tokens.txt      $A/asr2/tokens.txt
           cp sherpa-onnx-whisper-tiny/tiny-encoder.int8.onnx $A/lid/encoder.onnx
           cp sherpa-onnx-whisper-tiny/tiny-decoder.int8.onnx $A/lid/decoder.onnx
           P=sherpa-onnx-online-punct-en-2024-08-06

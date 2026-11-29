@@ -26,6 +26,18 @@
             app:defaultValue="true"
             app:iconSpaceReserved="false" />
         <SwitchPreferenceCompat
+            app:key="second_pass"
+            app:title="دقة فائقة للجمل (NVIDIA Parakeet)"
+            app:summary="يعيد فهم كل جملة كاملة بنموذج أدق قبل ترجمتها"
+            app:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            app:key="noise_removal"
+            app:title="إزالة الضوضاء والموسيقى"
+            app:summary="ينقّي صوت الكلام من موسيقى ومؤثرات الألعاب قبل الترجمة"
+            app:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
             app:key="voice_boost"
             app:title="تقوية الصوت الضعيف"
             app:summary="يساعد في فيديوهات الألعاب والموسيقى العالية"

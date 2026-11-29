@@ -16,12 +16,27 @@ import com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig
 import com.k2fsa.sherpa.onnx.SpokenLanguageIdentification
 import com.k2fsa.sherpa.onnx.SpokenLanguageIdentificationConfig
 import com.k2fsa.sherpa.onnx.SpokenLanguageIdentificationWhisperConfig
+import com.k2fsa.sherpa.onnx.OfflineModelConfig
+import com.k2fsa.sherpa.onnx.OfflineNemoEncDecCtcModelConfig
+import com.k2fsa.sherpa.onnx.OfflineRecognizer
+import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
+import com.k2fsa.sherpa.onnx.OfflineSpeechDenoiserGtcrnModelConfig
+import com.k2fsa.sherpa.onnx.OfflineSpeechDenoiserModelConfig
+import com.k2fsa.sherpa.onnx.OnlineSpeechDenoiser
+import com.k2fsa.sherpa.onnx.OnlineSpeechDenoiserConfig
+import com.k2fsa.sherpa.onnx.SileroVadModelConfig
+import com.k2fsa.sherpa.onnx.Vad
+import com.k2fsa.sherpa.onnx.VadModelConfig
 import java.util.concurrent.Executors
 import kotlin.math.sqrt
 
 /**
  * Offline speech pipeline (all models from k2-fsa/sherpa-onnx):
- *  - Streaming Zipformer English recognizer with endpoint detection
+ *  - GTCRN speech enhancement: removes music / game noise before recognition.
+ *  - Silero VAD: detects real pauses so every sentence gets its own line, even over music.
+ *  - Streaming Zipformer (Kroko 2025) English recognizer for live text while someone talks,
+ *  - NVIDIA Parakeet TDT-CTC 110M re-recognizes every finished sentence (higher accuracy,
+ *    with punctuation and capitals).
  *    -> every new sentence gets its own id, so the UI starts a new line for it.
  *  - Whisper-tiny spoken-language identification -> non-English speech (e.g. Arabic) is ignored.
  *  - English punctuation + casing model -> cleaner sentences for the translator.
@@ -52,6 +67,34 @@ class SpeechEngine(private val context: Context, private val listener: Listener)
         @Volatile private var lid: SpokenLanguageIdentification? = null
         @Volatile private var punct: OnlinePunctuation? = null
         @Volatile private var loadedSpeed: String? = null
+        @Volatile private var offline: OfflineRecognizer? = null
+        @Volatile private var denoiser: OnlineSpeechDenoiser? = null
+        @Volatile private var vadModelReady = false
+
+        private fun hasAsset(context: Context, dir: String, file: String) =
+            try { context.assets.list(dir)?.contains(file) == true } catch (_: Exception) { false }
+
+        /** A fresh VAD per session (it keeps internal state). */
+        fun newVad(context: Context): Vad? {
+            if (!vadModelReady) return null
+            return try {
+                Vad(
+                    assetManager = context.assets,
+                    config = VadModelConfig(
+                        sileroVadModelConfig = SileroVadModelConfig(
+                            model = "vad/silero_vad.onnx",
+                            threshold = 0.5f,
+                            minSilenceDuration = 0.25f,
+                            minSpeechDuration = 0.2f,
+                            windowSize = 512,
+                            maxSpeechDuration = 20f,
+                        ),
+                        sampleRate = SAMPLE_RATE,
+                        numThreads = 1,
+                    )
+                )
+            } catch (e: Throwable) { null }
+        }
 
         /** Loads (or reloads) the models. Slow (1–3 s): call off the main thread. */
         @Synchronized
@@ -101,6 +144,35 @@ class SpeechEngine(private val context: Context, private val listener: Listener)
                 )
             }
             if (Prefs.speakerColors(context)) SpeakerTracker.load(context)
+            if (offline == null && hasAsset(context, "asr2", "model.int8.onnx")) {
+                offline = try {
+                    OfflineRecognizer(
+                        assetManager = am,
+                        config = OfflineRecognizerConfig(
+                            featConfig = FeatureConfig(sampleRate = SAMPLE_RATE, featureDim = 80),
+                            modelConfig = OfflineModelConfig(
+                                nemo = OfflineNemoEncDecCtcModelConfig(model = "asr2/model.int8.onnx"),
+                                tokens = "asr2/tokens.txt",
+                                numThreads = 2,
+                            ),
+                        )
+                    )
+                } catch (e: Throwable) { null }
+            }
+            if (denoiser == null && hasAsset(context, "denoise", "gtcrn.onnx")) {
+                denoiser = try {
+                    OnlineSpeechDenoiser(
+                        assetManager = am,
+                        config = OnlineSpeechDenoiserConfig(
+                            model = OfflineSpeechDenoiserModelConfig(
+                                gtcrn = OfflineSpeechDenoiserGtcrnModelConfig(model = "denoise/gtcrn.onnx"),
+                                numThreads = 1,
+                            )
+                        )
+                    )
+                } catch (e: Throwable) { null }
+            }
+            vadModelReady = hasAsset(context, "vad", "silero_vad.onnx")
             if (punct == null) {
                 punct = try {
                     OnlinePunctuation(
@@ -148,8 +220,10 @@ class SpeechEngine(private val context: Context, private val listener: Listener)
 
     private fun loop(rec: OnlineRecognizer, record: AudioRecord) {
         val stream = rec.createStream()
+        val vad = newVad(context)
+        denoiser?.reset()
+        var silenceMs = 0
         val chunk = ShortArray(SAMPLE_RATE / 10)          // 100 ms
-        val floats = FloatArray(chunk.size)
         val utterance = FloatBuffer(SAMPLE_RATE * MAX_UTTERANCE_SECONDS)
         var gain = 1f
 
@@ -170,21 +244,40 @@ class SpeechEngine(private val context: Context, private val listener: Listener)
                 val n = record.read(chunk, 0, chunk.size)
                 if (n <= 0) continue
 
-                // --- convert + automatic voice boost (helps quiet speech under game music) ---
-                var sum = 0.0
-                for (i in 0 until n) {
-                    val v = chunk[i] / 32768f
-                    floats[i] = v
-                    sum += v * v
-                }
-                val rms = sqrt(sum / n).toFloat()
-                if (Prefs.voiceBoost(context) && rms > 0.003f) {
-                    val wanted = (0.1f / rms).coerceIn(1f, 6f)
-                    gain = gain * 0.85f + wanted * 0.15f
-                } else if (!Prefs.voiceBoost(context)) gain = 1f
-                if (gain != 1f) for (i in 0 until n) floats[i] = (floats[i] * gain).coerceIn(-1f, 1f)
+                // --- convert ---
+                var raw = FloatArray(n)
+                for (i in 0 until n) raw[i] = chunk[i] / 32768f
 
-                val samples = if (n == floats.size) floats else floats.copyOf(n)
+                // --- remove music / game noise (GTCRN) ---
+                val den = denoiser
+                if (den != null && Prefs.noiseRemoval(context)) {
+                    raw = try { den.run(raw, SAMPLE_RATE).samples } catch (e: Throwable) { raw }
+                    if (raw.isEmpty()) continue
+                }
+
+                // --- automatic voice boost (quiet speech) ---
+                var sum = 0.0
+                for (v in raw) sum += v * v
+                val rms = sqrt(sum / raw.size).toFloat()
+                if (Prefs.voiceBoost(context)) {
+                    if (rms > 0.003f) {
+                        val wanted = (0.1f / rms).coerceIn(1f, 6f)
+                        gain = gain * 0.85f + wanted * 0.15f
+                    }
+                } else gain = 1f
+                if (gain != 1f) for (i in raw.indices) raw[i] = (raw[i] * gain).coerceIn(-1f, 1f)
+                val samples = raw
+
+                // --- voice activity: a real pause ends the sentence even over music ---
+                if (vad != null) {
+                    try {
+                        vad.acceptWaveform(samples)
+                        val speaking = vad.isSpeechDetected()
+                        while (!vad.empty()) vad.pop()
+                        silenceMs = if (speaking) 0 else silenceMs + samples.size * 1000 / SAMPLE_RATE
+                    } catch (_: Throwable) {}
+                }
+
                 utterance.append(samples)
                 stream.acceptWaveform(samples, SAMPLE_RATE)
                 while (rec.isReady(stream)) rec.decode(stream)
@@ -227,7 +320,9 @@ class SpeechEngine(private val context: Context, private val listener: Listener)
                     }
                 }
 
-                if (rec.isEndpoint(stream)) {
+                val pauseMs = when (Prefs.speedMode(context)) { "fast" -> 450; "accurate" -> 850; else -> 650 }
+                val vadEnd = vad != null && text.isNotEmpty() && silenceMs >= pauseMs
+                if (vadEnd || rec.isEndpoint(stream)) {
                     if (text.isNotEmpty() && !dropped) {
                         if (englishOnly && lang == Lang.UNKNOWN) {
                             val recentEnglish = SystemClock.uptimeMillis() - lastEnglishAt < RECENT_ENGLISH_MS
@@ -238,7 +333,7 @@ class SpeechEngine(private val context: Context, private val listener: Listener)
                             val who = if (!colors) -1 else SpeakerTracker.identify(
                                 utterance.copy(), Prefs.speakerSensitivity(context), true
                             )
-                            listener.onFinal(id, punctuate(text), who)
+                            listener.onFinal(id, secondPass(utterance.copy()) ?: punctuate(text), who)
                             lastEnglishAt = SystemClock.uptimeMillis()
                         } else {
                             listener.onDrop(id)
@@ -252,12 +347,14 @@ class SpeechEngine(private val context: Context, private val listener: Listener)
                     dropped = false
                     lastSent = ""
                     speaker = -1
+                    silenceMs = 0
                 }
             }
         } finally {
             try { record.stop() } catch (_: Exception) {}
             record.release()
             stream.release()
+            vad?.release()
         }
     }
 
@@ -271,6 +368,22 @@ class SpeechEngine(private val context: Context, private val listener: Listener)
             if (code in ENGLISH_LIKE) Lang.ENGLISH else Lang.OTHER
         } catch (e: Throwable) {
             Lang.ENGLISH
+        }
+    }
+
+    /** Re-recognize the whole sentence with Parakeet (more accurate, already punctuated). */
+    private fun secondPass(audio: FloatArray): String? {
+        val off = offline ?: return null
+        if (!Prefs.secondPass(context) || audio.size < SAMPLE_RATE / 2) return null
+        return try {
+            val s = off.createStream()
+            s.acceptWaveform(audio, SAMPLE_RATE)
+            off.decode(s)
+            val t = off.getResult(s).text.trim()
+            s.release()
+            if (TextCleaner.meaningful(t)) TextCleaner.fixPronouns(t) else null
+        } catch (e: Throwable) {
+            null
         }
     }
 
