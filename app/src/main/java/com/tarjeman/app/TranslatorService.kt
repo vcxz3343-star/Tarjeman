@@ -89,6 +89,8 @@ class TranslatorService : Service(), SpeechEngine.Listener,
         val wm = getSystemService(android.view.WindowManager::class.java)
         val t = ModelManager.newTranslator()
         translator = t
+        // warm up: the first translation loads the model; do it now, not on the first sentence
+        t.translate("Hello, how are you?")
         captions = CaptionOverlay(this, wm, t)
         // The capture display must be created once per projection (Android 14 rule), so always create it.
         screen = runCatching { ScreenTranslator(this, wm, mp, t) }.getOrNull()

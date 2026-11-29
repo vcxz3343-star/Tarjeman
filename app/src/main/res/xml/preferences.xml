@@ -26,6 +26,12 @@
             app:defaultValue="true"
             app:iconSpaceReserved="false" />
         <SwitchPreferenceCompat
+            app:key="instant_mode"
+            app:title="⚡ الوضع الفوري"
+            app:summary="تظهر الترجمة مع أول كلمة، والجمل الطويلة تُترجم قطعة قطعة فلا تقفز الترجمة"
+            app:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
             app:key="second_pass"
             app:title="دقة فائقة للجمل (NVIDIA Parakeet)"
             app:summary="يعيد فهم كل جملة كاملة بنموذج أدق قبل ترجمتها"

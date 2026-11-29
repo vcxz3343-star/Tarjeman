@@ -57,7 +57,8 @@ class SpeechEngine(private val context: Context, private val listener: Listener)
     companion object {
         const val SAMPLE_RATE = 16000
         private const val LID_MIN_SECONDS = 1.4f
-        private const val RECENT_ENGLISH_MS = 6000L
+        private const val LID_MIN_SECONDS_INSTANT = 1.0f
+        private const val RECENT_ENGLISH_MS = 30000L
         private const val MAX_UTTERANCE_SECONDS = 30
 
         /** Codes Whisper-tiny sometimes returns for noisy/accented ENGLISH audio. */
@@ -104,7 +105,7 @@ class SpeechEngine(private val context: Context, private val listener: Listener)
             if (recognizer == null || loadedSpeed != speed) {
                 recognizer?.release()
                 val trailing = when (speed) { "fast" -> 0.55f; "accurate" -> 1.1f; else -> 0.8f }
-                val threads = if (speed == "accurate") 4 else 2
+                val threads = when (speed) { "fast" -> 4; "accurate" -> 4; else -> 3 }
                 recognizer = OnlineRecognizer(
                     assetManager = am,
                     config = OnlineRecognizerConfig(
@@ -223,7 +224,7 @@ class SpeechEngine(private val context: Context, private val listener: Listener)
         val vad = newVad(context)
         denoiser?.reset()
         var silenceMs = 0
-        val chunk = ShortArray(SAMPLE_RATE / 10)          // 100 ms
+        val chunk = ShortArray(SAMPLE_RATE / 20)          // 50 ms -> lower delay
         val utterance = FloatBuffer(SAMPLE_RATE * MAX_UTTERANCE_SECONDS)
         var gain = 1f
 
@@ -293,7 +294,9 @@ class SpeechEngine(private val context: Context, private val listener: Listener)
                 if (colors && sbox.first == id && sbox.second >= 0) speaker = sbox.second
 
                 if (text.isNotEmpty() && !dropped) {
-                    if (!lidRequested && utterance.seconds() >= LID_MIN_SECONDS &&
+                    val instant = Prefs.instant(context)
+                    val lidAt = if (instant) LID_MIN_SECONDS_INSTANT else LID_MIN_SECONDS
+                    if (!lidRequested && utterance.seconds() >= lidAt &&
                         ((englishOnly && lang == Lang.UNKNOWN) || colors)
                     ) {
                         lidRequested = true
@@ -311,7 +314,9 @@ class SpeechEngine(private val context: Context, private val listener: Listener)
                         listener.onDrop(id)
                     } else {
                         val recentEnglish = SystemClock.uptimeMillis() - lastEnglishAt < RECENT_ENGLISH_MS
-                        val show = !englishOnly || lang == Lang.ENGLISH || (lang == Lang.UNKNOWN && recentEnglish)
+                        // instant mode shows text immediately; a line is removed if it turns out not to be English
+                        val show = !englishOnly || lang == Lang.ENGLISH ||
+                            (lang == Lang.UNKNOWN && (instant || recentEnglish))
                         if (show && text != lastSent) {
                             lastSent = text
                             val who = if (!colors) -1 else if (speaker >= 0) speaker else SpeakerTracker.lastSpeaker()

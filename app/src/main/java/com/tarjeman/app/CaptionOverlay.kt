@@ -36,6 +36,23 @@ class CaptionOverlay(
         var applied = 0      // newest partial shown
         var pending: String? = null
         var inFlight = false
+
+        // Instant mode: finished chunks of a long sentence are translated once and frozen,
+        // only the last few words are re-translated -> fast and the text stops jumping.
+        val frozenEnglish = mutableListOf<String>()   // words already frozen
+        val frozenArabic = mutableListOf<String?>()   // translation per frozen chunk (null = pending)
+        var tailArabic = ""
+
+        fun liveArabic(): String {
+            val head = frozenArabic.takeWhile { it != null }.joinToString(" ")
+            return listOf(head, tailArabic).filter { it.isNotBlank() }.joinToString(" ")
+        }
+    }
+
+    companion object {
+        private const val CHUNK_WORDS = 6        // freeze every ~6 stable words
+        private const val UNSTABLE_TAIL = 2      // last words the recognizer may still change
+        private const val MAX_CHARS = 110        // keep the live line short and readable
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -96,7 +113,33 @@ class CaptionOverlay(
         if (line.final) return
         if (speaker != line.speaker) { line.speaker = speaker; if (line.arabic.isNotBlank()) render() }
         line.english = english
-        line.pending = english
+
+        if (Prefs.instant(context)) {
+            val words = english.split(Regex("\\s+")).filter { it.isNotBlank() }
+            // recognizer revised already-frozen words -> start over
+            val fz = line.frozenEnglish
+            if (words.size < fz.size || !words.subList(0, fz.size).zip(fz).all { (a, b) -> a.equals(b, true) }) {
+                fz.clear(); line.frozenArabic.clear()
+            }
+            // freeze the next stable chunk
+            while (words.size - UNSTABLE_TAIL - fz.size >= CHUNK_WORDS) {
+                val chunk = words.subList(fz.size, fz.size + CHUNK_WORDS)
+                fz.addAll(chunk)
+                val slot = line.frozenArabic.size
+                line.frozenArabic.add(null)
+                translator.translate(chunk.joinToString(" ")).addOnSuccessListener { ar ->
+                    if (slot < line.frozenArabic.size && !line.final) {
+                        line.frozenArabic[slot] = ar
+                        line.arabic = line.liveArabic()
+                        render()
+                    }
+                }
+            }
+            val tail = words.drop(fz.size).joinToString(" ")
+            line.pending = tail
+        } else {
+            line.pending = english
+        }
         if (!line.inFlight) translatePartial(line)
     }
 
@@ -133,17 +176,36 @@ class CaptionOverlay(
     private fun translatePartial(line: Line) {
         val english = line.pending ?: return
         line.pending = null
+        if (english.isBlank()) {
+            line.tailArabic = ""
+            line.arabic = line.liveArabic()
+            render()
+            return
+        }
         line.inFlight = true
         val seq = ++line.seq
         translator.translate(english).addOnCompleteListener { t ->
             line.inFlight = false
             if (t.isSuccessful && !line.final && seq > line.applied) {
                 line.applied = seq
-                line.arabic = t.result
+                if (Prefs.instant(context)) {
+                    line.tailArabic = t.result
+                    line.arabic = line.liveArabic()
+                } else {
+                    line.arabic = t.result
+                }
                 render()
             }
             if (line.pending != null && !line.final) translatePartial(line)
         }
+    }
+
+    /** Long live text: show the newest part only, cut at a word boundary. */
+    private fun trimForDisplay(text: String, isFinal: Boolean): String {
+        if (isFinal || text.length <= MAX_CHARS) return text
+        val cut = text.substring(text.length - MAX_CHARS)
+        val sp = cut.indexOf(' ')
+        return "… " + if (sp in 0..20) cut.substring(sp + 1) else cut
     }
 
     // ------------------------------------------------------------------
@@ -175,7 +237,7 @@ class CaptionOverlay(
         val color = Prefs.speakerColor(context, line.speaker)
         v.fillColor = if (v === prevView)
             Color.argb(175, Color.red(color), Color.green(color), Color.blue(color)) else color
-        val sb = SpannableStringBuilder(line.arabic)
+        val sb = SpannableStringBuilder(trimForDisplay(line.arabic, line.final))
         if (showOriginal && line.english.isNotBlank()) {
             val start = sb.length
             sb.append("\n").append(line.english)
